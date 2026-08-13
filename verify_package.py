@@ -6,12 +6,16 @@ import csv
 import hashlib
 import json
 import re
+import argparse
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
 from run_study import GENERATED, ROOT, sha256, write_json, write_manifest
 from zero_wait_des import ARTIFACT_LABEL, POLICIES, load_manifest
+
+
+IGNORED_PATH_PARTS = {"__pycache__", ".git", ".venv", "venv", "node_modules", "dist", "build"}
 
 
 def read_csv(path: Path) -> list[dict[str, str]]:
@@ -26,7 +30,7 @@ def verify_manifest(base: Path, manifest_path: Path) -> list[str]:
     actual = {
         path.relative_to(base).as_posix(): path
         for path in base.rglob("*")
-        if path.is_file() and path != manifest_path and "__pycache__" not in path.parts
+        if path.is_file() and path != manifest_path and not any(part in IGNORED_PATH_PARTS for part in path.parts)
     }
     if set(listed) != set(actual):
         errors.append("Manifest path set differs from current package files")
@@ -45,19 +49,24 @@ def _negative_context(line: str, start: int) -> bool:
     return any(phrase in prefix for phrase in ("not a ", "not an ", "not ", "no native ", "neither an ", "neither a ", "future native ", "future "))
 
 
+def _claim_patterns() -> list[re.Pattern[str]]:
+    pattern_path = ROOT / "claim_patterns.json"
+    values = json.loads(pattern_path.read_text(encoding="utf-8"))["patterns"]
+    return [re.compile(value, re.I) for value in values]
+
+
 def scan_claims(base: Path) -> list[str]:
     """Reject positive claims while permitting required negative boundaries."""
-    patterns = [
-        re.compile(r"chesscon\s+(?:result|results|comparison|validation)", re.I),
-        re.compile(r"validated\s+terminal", re.I),
-        re.compile(r"field[- ]proven", re.I),
-        re.compile(r"empirical\s+(?:result|results|evidence)", re.I),
-    ]
+    patterns = _claim_patterns()
     violations: list[str] = []
+    supported_suffixes = {".md", ".json", ".py", ".csv", ".txt", ".js", ".jsx", ".ts", ".tsx", ".html", ".css", ".yml", ".yaml"}
+    ignored_parts = IGNORED_PATH_PARTS | {"tests", "legacy_smoke_test"}
     for path in base.rglob("*"):
-        if not path.is_file() or path.suffix.lower() not in {".md", ".json", ".py", ".csv", ".txt"}:
+        if not path.is_file() or path.suffix.lower() not in supported_suffixes:
             continue
-        if "__pycache__" in path.parts or "tests" in path.parts or "legacy_smoke_test" in path.parts:
+        if any(part in ignored_parts for part in path.parts):
+            continue
+        if path.name in {"VERIFICATION_REPORT.json", "claim_patterns.json"}:
             continue
         try:
             lines = path.read_text(encoding="utf-8").splitlines()
@@ -71,7 +80,7 @@ def scan_claims(base: Path) -> list[str]:
     return violations
 
 
-def verify() -> dict[str, Any]:
+def verify(*, scan_root: Path | None = None) -> dict[str, Any]:
     manifest = load_manifest()
     errors: list[str] = []
     if manifest["artifact_label"] != ARTIFACT_LABEL:
@@ -204,7 +213,9 @@ def verify() -> dict[str, Any]:
         for metric, value in recomputed.items():
             if abs(float(run[metric]) - value) > 2e-5:
                 errors.append(f"{key}: {metric} does not recompute from raw events")
-    errors.extend(scan_claims(ROOT))
+    claim_scan_root = scan_root or ROOT
+    claim_violations = scan_claims(claim_scan_root)
+    errors.extend(claim_violations)
     return {
         "artifact_label": ARTIFACT_LABEL,
         "study_id": manifest["study_id"],
@@ -214,14 +225,17 @@ def verify() -> dict[str, Any]:
             "raw_runs": len(runs),
             "raw_moves": len(moves),
             "materialized_tape_rows": len(tapes),
-            "claim_scan_violations": len(scan_claims(ROOT)),
+            "claim_scan_violations": len(claim_violations),
         },
         "errors": errors,
     }
 
 
-def main() -> None:
-    report = verify()
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--scan-root", type=Path, default=ROOT)
+    args = parser.parse_args(argv)
+    report = verify(scan_root=args.scan_root.resolve())
     report_path = GENERATED / "VERIFICATION_REPORT.json"
     write_json(report_path, report)
     generated_manifest = GENERATED / "SHA256_MANIFEST.csv"

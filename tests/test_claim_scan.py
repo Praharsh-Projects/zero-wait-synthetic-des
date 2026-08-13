@@ -23,6 +23,14 @@ class ClaimScanTests(unittest.TestCase):
             (base / "good.md").write_text("This is not a CHESSCON result; it is synthetic offline development evidence.\n", encoding="utf-8")
             self.assertEqual(scan_claims(base), [])
 
+    def test_scans_frontend_file_types(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            (base / "bad.jsx").write_text('const claim = "validated terminal";\n', encoding="utf-8")
+            (base / "bad.css").write_text('.claim { content: "digital twin"; }\n', encoding="utf-8")
+            violations = scan_claims(base)
+            self.assertEqual(len(violations), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

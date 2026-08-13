@@ -2,7 +2,7 @@
 
 `SYNTHETIC_OFFLINE_NOT_CHESSCON`
 
-This is a standalone Python 3.11, standard-library-first discrete-event study. It is deliberately separate from every CHESSCON project, safe copy, diagnostic, and archive.
+This is a standalone Python 3.11 discrete-event study. It is deliberately separate from every CHESSCON project, safe copy, diagnostic, and archive. The model and analysis use the standard library; Pillow is used only to render the two exported PNG figures.
 
 ## What it models
 
@@ -15,12 +15,24 @@ The JSON manifest pre-registers distributions, scenarios, seeds, metrics, and an
 From this directory:
 
 ```bash
-python3 -m unittest discover -s tests -v
-python3 run_study.py
-python3 verify_package.py
+python3.11 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m unittest discover -s tests -v
+.venv/bin/python run_study.py
+.venv/bin/python verify_package.py
 ```
 
 `run_study.py` writes a fully materialized common-random-number tape, raw per-move and per-run CSV and JSON outputs, paired summaries, two PNG figures, metadata, failure records, and `generated/SHA256_MANIFEST.csv`. Per-move traces retain reservation timing, stage/fallback state, blocked-task recovery, and the number of five-second controller evaluations performed in that cycle. It always runs all 180 planned simulations (3 conditions × 30 seeds × 2 policies) and records rather than silently discarding a failed run.
+
+## Frontend Artifact Export
+
+After the study and verifier pass, export the compact static bundle for the separate research viewer:
+
+```bash
+.venv/bin/python export_frontend_bundle.py --out ../zero-wait-des-viewer/public/data
+```
+
+The exporter refuses unverified or failed outputs, writes hashes and the required artifact label into every bundle file, and excludes the large raw traces and random tape from the browser payload.
 
 ## Interpretation
 

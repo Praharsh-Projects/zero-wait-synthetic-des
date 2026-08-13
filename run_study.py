@@ -32,7 +32,7 @@ def write_json(path: Path, value: Any) -> None:
 
 def write_csv(path: Path, rows: Iterable[dict[str, Any]], fieldnames: list[str]) -> None:
     with path.open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=fieldnames, extrasaction="ignore")
+        writer = csv.DictWriter(handle, fieldnames=fieldnames, extrasaction="ignore", lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
 
@@ -205,9 +205,10 @@ def sha256(path: Path) -> str:
 
 def write_manifest(base: Path, destination: Path, *, exclude: set[Path] | None = None) -> None:
     excluded = {path.resolve() for path in (exclude or set())}
+    ignored_parts = {".git", ".venv", "venv", "node_modules", "dist", "build", "__pycache__"}
     rows = []
     for path in sorted(base.rglob("*")):
-        if not path.is_file() or path.resolve() in excluded or "__pycache__" in path.parts:
+        if not path.is_file() or path.resolve() in excluded or any(part in ignored_parts for part in path.parts):
             continue
         rows.append(
             {

@@ -1,0 +1,13 @@
+{
+  "patterns": [
+    "chesscon\\s+(?:result|results|comparison|validation)",
+    "validated\\s+terminal",
+    "field[- ]proven",
+    "empirical\\s+(?:result|results|evidence)",
+    "digital\\s*[- ]?twin",
+    "live\\s+(?:data|feed|telemetry)",
+    "real[- ]time\\s+(?:terminal|port|crane)",
+    "production\\s+(?:deployment|terminal)",
+    "actual\\s+(?:terminal|port)\\s+(?:data|performance)"
+  ]
+}
