@@ -205,7 +205,7 @@ def sha256(path: Path) -> str:
 
 def write_manifest(base: Path, destination: Path, *, exclude: set[Path] | None = None) -> None:
     excluded = {path.resolve() for path in (exclude or set())}
-    ignored_parts = {".git", ".venv", "venv", "node_modules", "dist", "build", "__pycache__"}
+    ignored_parts = {".git", ".venv", "venv", "node_modules", "dist", "build", "__pycache__", "web_bundle"}
     rows = []
     for path in sorted(base.rglob("*")):
         if not path.is_file() or path.resolve() in excluded or any(part in ignored_parts for part in path.parts):

@@ -15,7 +15,7 @@ from run_study import GENERATED, ROOT, sha256, write_json, write_manifest
 from zero_wait_des import ARTIFACT_LABEL, POLICIES, load_manifest
 
 
-IGNORED_PATH_PARTS = {"__pycache__", ".git", ".venv", "venv", "node_modules", "dist", "build"}
+IGNORED_PATH_PARTS = {"__pycache__", ".git", ".venv", "venv", "node_modules", "dist", "build", "web_bundle"}
 
 
 def read_csv(path: Path) -> list[dict[str, str]]:
